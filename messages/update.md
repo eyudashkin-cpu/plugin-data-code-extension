@@ -42,7 +42,7 @@ Version of the package to upload.
 
 # flags.packageVersion.description
 
-Optional, and only sent when given. Data Cloud assigns a version to each deployment, and the command reports it when the deployment finishes.
+Deprecated (required in older releases). Data Cloud assigns a version to each deployment, and the command reports it when the deployment finishes.
 
 # flags.description.summary
 
