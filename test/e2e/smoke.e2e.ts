@@ -567,7 +567,7 @@ describe('e2e smoke', function () {
       mkdirSync(cwd);
     });
 
-    it('init scaffolds an AgentforceScorer function without chunking files', async () => {
+    it('init scaffolds an AgentforceScorer function from the scorer template', async () => {
       await runOk(
         ['data-code-extension', 'function', 'init', '--package-dir', pkg, '--use-in-feature', 'AgentforceScorer'],
         cwd
@@ -575,7 +575,9 @@ describe('e2e smoke', function () {
       for (const f of ['payload/entrypoint.py', 'payload/config.json', 'payload/tests/test.json', 'requirements.txt']) {
         expect(existsSync(path.join(pkg, f)), f).to.equal(true);
       }
-      for (const f of ['payload/utility.py', 'example', 'chunking', 'agentforce_scorer']) {
+      // Like the SDK's own init, the shared template (payload/utility.py, example/) is copied
+      // too, but no feature folder is copied as-is.
+      for (const f of ['chunking', 'agentforce_scorer']) {
         expect(existsSync(path.join(pkg, f)), f).to.equal(false);
       }
       expect(readFileSync(path.join(pkg, 'payload', 'entrypoint.py'), 'utf8')).to.include('AgentforceScorerV1Request');

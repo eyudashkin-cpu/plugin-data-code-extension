@@ -15,7 +15,7 @@
   {
     "method": "PUT",
     "path": "/upload/smoke_scorer",
-    "zipEntries": ["config.json", "entrypoint.py", "tests/test.json"]
+    "zipEntries": ["config.json", "entrypoint.py", "tests/test.json", "utility.py"]
   },
   {
     "method": "GET",

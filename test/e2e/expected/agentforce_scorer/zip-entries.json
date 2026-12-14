@@ -1,1 +1,1 @@
-["config.json", "entrypoint.py", "tests/test.json"]
+["config.json", "entrypoint.py", "tests/test.json", "utility.py"]

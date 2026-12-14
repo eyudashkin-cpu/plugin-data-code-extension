@@ -49,12 +49,12 @@ type FakePackageOptions = {
   scriptEntrypoint?: string;
   scriptConfig?: Record<string, unknown>;
   /**
-   * Function template layout. `perFeature` (default): every file lives in a feature
-   * folder (`chunking/`, `agentforce_scorer/`), and the shared folder only has
-   * `requirements.txt`. `sdk7`: released SDK 7.x, with a shared `payload/` entrypoint,
-   * config.json and utility.py, and a `chunking/` overlay only.
+   * Function template layout. Both have a shared `payload/` (entrypoint, config.json,
+   * utility.py), a shared `example/` folder, and a `chunking/` overlay. `sdk8` (default)
+   * also ships the `agentforce_scorer/` overlay (forcedotcom/datacloud-customcode-python-sdk#194);
+   * `sdk7` (released SDK 7.x) doesn't.
    */
-  functionLayout?: 'perFeature' | 'sdk7';
+  functionLayout?: 'sdk8' | 'sdk7';
   /** Include the SDK 7.0.0+ streaming example and run config.yaml (default true). */
   streaming?: boolean;
 };
@@ -132,25 +132,23 @@ async function buildFakePythonPackage(opts: FakePackageOptions = {}): Promise<st
   await fs.writeFile(path.join(chunkingPayload, 'config.json'), '{}');
   await fs.writeFile(path.join(chunkingPayload, 'tests', 'test.json'), JSON.stringify(TEMPLATE_TEST_JSON, null, 2));
 
-  if ((opts.functionLayout ?? 'perFeature') === 'sdk7') {
-    const sharedPayload = path.join(functionDir, 'payload');
-    await fs.mkdir(sharedPayload, { recursive: true });
-    await fs.writeFile(
-      path.join(sharedPayload, 'entrypoint.py'),
-      [
-        'from datacustomcode.function import Runtime',
-        '',
-        'def function(request, runtime: Runtime):',
-        '    return {}',
-        '',
-      ].join('\n')
-    );
-    await fs.writeFile(path.join(sharedPayload, 'config.json'), '{}');
-    await fs.writeFile(path.join(sharedPayload, 'utility.py'), '# chunking utility\n');
-  } else {
-    await fs.writeFile(path.join(chunkingPayload, 'utility.py'), '# chunking utility\n');
-    await fs.mkdir(path.join(functionDir, 'chunking', 'example', 'chunking_with_llm'), { recursive: true });
+  const sharedPayload = path.join(functionDir, 'payload');
+  await fs.mkdir(sharedPayload, { recursive: true });
+  await fs.writeFile(
+    path.join(sharedPayload, 'entrypoint.py'),
+    [
+      'from datacustomcode.function import Runtime',
+      '',
+      'def function(request, runtime: Runtime):',
+      '    return {}',
+      '',
+    ].join('\n')
+  );
+  await fs.writeFile(path.join(sharedPayload, 'config.json'), '{}');
+  await fs.writeFile(path.join(sharedPayload, 'utility.py'), '# chunking utility\n');
+  await fs.mkdir(path.join(functionDir, 'example', 'chunking_with_llm'), { recursive: true });
 
+  if ((opts.functionLayout ?? 'sdk8') === 'sdk8') {
     const scorerDir = path.join(functionDir, 'agentforce_scorer');
     const scorerPayload = path.join(scorerDir, 'payload');
     await fs.mkdir(path.join(scorerPayload, 'tests'), { recursive: true });
@@ -507,14 +505,14 @@ describe('executeNativeInit', () => {
     expect(copied).to.deep.equal(SCORER_TEST_JSON);
     expect(await fs.readFile(path.join(packageDir, 'requirements.txt'), 'utf8')).to.equal('pydantic\n');
 
-    // No other feature's files leak in.
+    // As in the SDK's own init, the shared template comes along, but no feature folder does.
+    expect(await fs.readFile(path.join(packageDir, 'payload', 'utility.py'), 'utf8')).to.include('chunking utility');
+    await fs.access(path.join(packageDir, 'example', 'chunking_with_llm'));
     await expectMissing(path.join(packageDir, 'chunking'));
     await expectMissing(path.join(packageDir, 'agentforce_scorer'));
-    await expectMissing(path.join(packageDir, 'payload', 'utility.py'));
-    await expectMissing(path.join(packageDir, 'example'));
   });
 
-  for (const layout of ['perFeature', 'sdk7'] as const) {
+  for (const layout of ['sdk8', 'sdk7'] as const) {
     it(`initializes a SearchIndexChunking package without other features' files (${layout} layout)`, async () => {
       pythonPackageLocation = await buildFakePythonPackage({ functionLayout: layout });
       const packageDir = path.join(workdir, `my-chunking-${layout}`);
