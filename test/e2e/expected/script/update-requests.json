@@ -1,15 +1,15 @@
 [
   {
     "method": "GET",
-    "path": "/services/data/v67.0/ssot/data-custom-code/smoke_script/feature-usages"
+    "path": "/services/data/v68.0/ssot/data-custom-code/smoke_script/feature-usages"
   },
   {
     "method": "PATCH",
-    "path": "/services/data/v67.0/ssot/data-custom-code/smoke_script",
+    "path": "/services/data/v68.0/ssot/data-custom-code/smoke_script",
     "body": {
       "description": "Smoke test script v2",
-      "codeType": "script",
-      "displayFileName": "deployment.zip"
+      "displayFileName": "deployment.zip",
+      "forceConfirmApply": true
     }
   },
   {
