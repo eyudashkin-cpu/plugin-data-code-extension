@@ -1,3 +1,10 @@
+# [2.1.0](https://github.com/salesforcecli/plugin-data-code-extension/compare/2.0.1...2.1.0) (2026-12-15)
+
+### Features
+
+- support for updating a code extension ([cc06189](https://github.com/salesforcecli/plugin-data-code-extension/commit/cc06189c8ea2cd8cc4dfc7f0f88eb4bfb8759b10))
+- update CLI for core-owned versions ([16143ca](https://github.com/salesforcecli/plugin-data-code-extension/commit/16143ca1d858945ab4b6710a0b0b4867e2e5efd2))
+
 ## [2.0.1](https://github.com/salesforcecli/plugin-data-code-extension/compare/2.0.0...2.0.1) (2026-12-10)
 
 ### Bug Fixes
