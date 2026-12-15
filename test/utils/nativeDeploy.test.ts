@@ -33,6 +33,7 @@ import {
   type CodeExtensionMetadata,
   type DataTransformConfig,
   type NativeDeployDeps,
+  type FeatureUsage,
 } from '../../src/utils/nativeDeploy.js';
 
 const CHUNKING_ENTRYPOINT = [
@@ -200,14 +201,7 @@ describe('nativeDeploy.inferUseInFeature', () => {
 });
 
 describe('nativeDeploy.buildDataTransformBody', () => {
-  const metadata: CodeExtensionMetadata = {
-    name: 'my_script',
-    version: '1.0.0',
-    description: 'd',
-    computeType: 'Standard_2XL',
-    codeType: 'script',
-  };
-
+  const codeName = 'my_script';
   it('builds nodes/sources/macro for a DLO transform without outputDataObjects', () => {
     const config: DataTransformConfig = {
       entryPoint: 'entrypoint.py',
@@ -215,7 +209,7 @@ describe('nativeDeploy.buildDataTransformBody', () => {
       dataspace: 'my_space',
       permissions: { read: { dlo: ['Account__dll', 'Contact__dll'] }, write: { dlo: ['Result__dll'] } },
     };
-    const body = buildDataTransformBody(metadata, config);
+    const body = buildDataTransformBody(codeName, config);
 
     /* eslint-disable camelcase -- asserting the snake_case Data Cloud manifest wire shape */
     expect(body).to.deep.equal({
@@ -260,7 +254,7 @@ describe('nativeDeploy.buildDataTransformBody', () => {
         },
       ],
     };
-    const body = buildDataTransformBody(metadata, config);
+    const body = buildDataTransformBody(codeName, config);
     const definition = body.definition as Record<string, unknown>;
     expect(definition.outputDataObjects).to.deep.equal([
       {
@@ -295,7 +289,7 @@ describe('nativeDeploy.buildDataTransformBody', () => {
         },
       ],
     };
-    const body = buildDataTransformBody(metadata, config);
+    const body = buildDataTransformBody(codeName, config);
     const definition = body.definition as Record<string, unknown>;
     expect(definition.outputDataObjects).to.deep.equal([
       {
@@ -319,7 +313,7 @@ describe('nativeDeploy.buildDataTransformBody', () => {
       permissions: { read: { dlo: ['Account__dll'] }, write: { dlo: ['Result__dll'] } },
       streamingSource: { type: 'dlo', name: 'Account__dll' },
     };
-    expect(buildDataTransformBody(metadata, config).type).to.equal('STREAMING');
+    expect(buildDataTransformBody(codeName, config).type).to.equal('STREAMING');
   });
 
   it('throws when a DMO transform is missing dataObjects', () => {
@@ -329,7 +323,7 @@ describe('nativeDeploy.buildDataTransformBody', () => {
       dataspace: 'my_space',
       permissions: { read: { dmo: ['Src__dlm'] }, write: { dmo: ['Out__dlm'] } },
     };
-    expect(() => buildDataTransformBody(metadata, config)).to.throw(SfError, /dataObjects/);
+    expect(() => buildDataTransformBody(codeName, config)).to.throw(SfError, /dataObjects/);
   });
 });
 
@@ -678,7 +672,7 @@ describe('nativeDeploy.NativeDeployer.deploy', () => {
       createDeployment: async (metadata) => {
         order.push('createDeployment');
         createdMetadata.push(metadata);
-        return { fileUploadUrl: 'https://upload.example/put?a=1&amp;b=2' };
+        return { fileUploadUrl: 'https://upload.example/put?a=1&amp;b=2', version: '1' };
       },
       zip: async () => {
         order.push('zip');
@@ -723,7 +717,7 @@ describe('nativeDeploy.NativeDeployer.deploy', () => {
       success: true,
       codeType: 'script',
       name: 'my_script',
-      version: '2.0.0',
+      version: '1',
       status: 'Deployed',
     });
     // Order preserved: create -> zip -> upload -> poll -> data transform.
@@ -1098,6 +1092,330 @@ describe('nativeDeploy.NativeDeployer.deploy', () => {
       })
     );
     expect(err.name).to.equal('DeploymentExists');
+    expect(err.actions?.join('\n')).to.include("'data-code-extension script update'");
     await fs.rm(dir, { recursive: true, force: true });
+  });
+});
+
+describe('nativeDeploy.NativeDeployer.update', () => {
+  const dummyConnection = {} as unknown as Connection;
+  const TRANSFORM_USAGE: FeatureUsage = {
+    id: '0dt000000000001',
+    name: 'my_transform',
+    label: 'My Transform',
+    featureType: 'DataTransform',
+  };
+  const SEARCH_INDEX_USAGE: FeatureUsage = {
+    id: '18l000000000001',
+    name: 'my_index',
+    label: 'My Index',
+    featureType: 'SearchIndex',
+  };
+
+  function recordingDeps(usages: FeatureUsage[] = []): {
+    deps: Partial<NativeDeployDeps>;
+    order: string[];
+    updatedMetadata: CodeExtensionMetadata[];
+  } {
+    const order: string[] = [];
+    const updatedMetadata: CodeExtensionMetadata[] = [];
+    const deps: Partial<NativeDeployDeps> = {
+      getFeatureUsages: async () => {
+        order.push('getFeatureUsages');
+        return usages;
+      },
+      updateDeployment: async (metadata) => {
+        order.push('updateDeployment');
+        updatedMetadata.push(metadata);
+        return { fileUploadUrl: 'https://upload.example/put', version: '2' };
+      },
+      createDeployment: async () => {
+        order.push('createDeployment');
+        return { fileUploadUrl: 'https://upload.example/put', version: '1' };
+      },
+      zip: async () => {
+        order.push('zip');
+        return { archivePath: 'deployment.zip', fileCount: 1, archiveSizeBytes: 10 };
+      },
+      uploadZip: async () => {
+        order.push('uploadZip');
+      },
+      getDeploymentStatus: async () => {
+        order.push('getDeploymentStatus');
+        return 'Deployed';
+      },
+      createDataTransform: async () => {
+        order.push('createDataTransform');
+        return {};
+      },
+      sleep: async () => {},
+      now: () => 0,
+    };
+    return { deps, order, updatedMetadata };
+  }
+
+  async function withPackage<T>(pkg: PackageOptions, fn: (packageDir: string) => Promise<T>): Promise<T> {
+    const { dir, packageDir } = await makePackage(pkg);
+    try {
+      return await fn(packageDir);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  const scriptPackage: PackageOptions = { packageType: 'script', config: SCRIPT_DLO_CONFIG };
+
+  it('updates an unused script without prompting and without creating a data transform', async () => {
+    const { deps, order, updatedMetadata } = recordingDeps();
+    let prompted = false;
+    const result = await withPackage(scriptPackage, (packageDir) =>
+      NativeDeployer.update(
+        {
+          name: 'my-script',
+          packageDir,
+          connection: dummyConnection,
+          confirmUpdate: async () => {
+            prompted = true;
+            return true;
+          },
+        },
+        deps
+      )
+    );
+
+    expect(result).to.deep.equal({
+      success: true,
+      codeType: 'script',
+      name: 'my_script',
+      version: '2',
+      status: 'Deployed',
+      impactedDeployments: [],
+    });
+    expect(prompted).to.equal(false);
+    expect(order).to.deep.equal(['getFeatureUsages', 'updateDeployment', 'zip', 'uploadZip', 'getDeploymentStatus']);
+    expect(updatedMetadata[0]).to.deep.equal({
+      name: 'my_script',
+      version: undefined,
+      description: undefined,
+      computeType: undefined,
+      codeType: 'script',
+    });
+  });
+
+  it('passes the optional settings through only when given', async () => {
+    const { deps, updatedMetadata } = recordingDeps();
+    await withPackage(scriptPackage, (packageDir) =>
+      NativeDeployer.update(
+        {
+          name: 'my_script',
+          version: '3.0.0',
+          description: 'new',
+          cpuSize: 'Standard_4XL',
+          packageDir,
+          connection: dummyConnection,
+          confirmUpdate: async () => true,
+        },
+        deps
+      )
+    );
+    expect(updatedMetadata[0]).to.include({ version: '3.0.0', description: 'new', computeType: 'Standard_4XL' });
+  });
+
+  it('asks to confirm when data transforms use the extension, then applies the update', async () => {
+    const { deps, order } = recordingDeps([TRANSFORM_USAGE]);
+    const asked: FeatureUsage[][] = [];
+    const result = await withPackage(scriptPackage, (packageDir) =>
+      NativeDeployer.update(
+        {
+          name: 'my_script',
+          packageDir,
+          connection: dummyConnection,
+          confirmUpdate: async (usages) => {
+            asked.push(usages);
+            return true;
+          },
+        },
+        deps
+      )
+    );
+    expect(asked).to.deep.equal([[TRANSFORM_USAGE]]);
+    expect(result.impactedDeployments).to.deep.equal([TRANSFORM_USAGE]);
+    expect(order).to.include('updateDeployment');
+  });
+
+  it('cancels without changing the org when the update is not confirmed', async () => {
+    const { deps, order } = recordingDeps([TRANSFORM_USAGE]);
+    const err = await withPackage(scriptPackage, (packageDir) =>
+      expectReject(
+        NativeDeployer.update(
+          { name: 'my_script', packageDir, connection: dummyConnection, confirmUpdate: async () => false },
+          deps
+        )
+      )
+    );
+    expect(err.name).to.equal('UpdateCancelled');
+    expect(order).to.deep.equal(['getFeatureUsages']);
+  });
+
+  it('blocks the update without prompting when a Search Index uses the extension', async () => {
+    const { deps, order } = recordingDeps([TRANSFORM_USAGE, SEARCH_INDEX_USAGE]);
+    let prompted = false;
+    const err = await withPackage(scriptPackage, (packageDir) =>
+      expectReject(
+        NativeDeployer.update(
+          {
+            name: 'my_script',
+            packageDir,
+            connection: dummyConnection,
+            confirmUpdate: async () => {
+              prompted = true;
+              return true;
+            },
+          },
+          deps
+        )
+      )
+    );
+    expect(err.name).to.equal('SearchIndexBlocksUpdate');
+    expect(err.message).to.include('My Index (my_index)');
+    expect(err.message).to.not.include('my_transform');
+    expect(prompted).to.equal(false);
+    expect(order).to.deep.equal(['getFeatureUsages']);
+  });
+
+  it('validates the package before calling the org', async () => {
+    const { deps, order } = recordingDeps();
+    const err = await withPackage(scriptPackage, (packageDir) =>
+      expectReject(
+        NativeDeployer.update(
+          {
+            name: 'my_script',
+            cpuSize: 'BOGUS',
+            packageDir,
+            connection: dummyConnection,
+            confirmUpdate: async () => true,
+          },
+          deps
+        )
+      )
+    );
+    expect(err.name).to.equal('InvalidCpuSize');
+    expect(order).to.deep.equal([]);
+  });
+
+  it('infers function invoke options for a function package', async () => {
+    const { deps, updatedMetadata } = recordingDeps();
+    const result = await withPackage(
+      { packageType: 'function', config: { entryPoint: 'entrypoint.py' }, entrypoint: CHUNKING_ENTRYPOINT },
+      (packageDir) =>
+        NativeDeployer.update(
+          { name: 'my_fn', packageDir, connection: dummyConnection, confirmUpdate: async () => true },
+          deps
+        )
+    );
+    expect(result.codeType).to.equal('function');
+    expect(updatedMetadata[0].functionInvokeOptions).to.deep.equal(['UnstructuredChunking']);
+  });
+
+  describe('default REST calls', () => {
+    type Recorded = { method: string; url: string; body?: Record<string, unknown> };
+
+    function fakeConnection(handler: (req: Recorded) => unknown): { connection: Connection; requests: Recorded[] } {
+      const requests: Recorded[] = [];
+      const connection = {
+        request: async (req: { method: string; url: string; body?: string }) => {
+          const recorded: Recorded = {
+            method: req.method,
+            url: req.url,
+            ...(req.body ? { body: JSON.parse(req.body) as Record<string, unknown> } : {}),
+          };
+          requests.push(recorded);
+          return handler(recorded);
+        },
+      } as unknown as Connection;
+      return { connection, requests };
+    }
+
+    const noUpload: Partial<NativeDeployDeps> = {
+      zip: async () => ({ archivePath: 'deployment.zip', fileCount: 1, archiveSizeBytes: 10 }),
+      uploadZip: async () => {},
+      sleep: async () => {},
+      now: () => 0,
+    };
+
+    for (const [label, config, expectedInvokeOptions] of [
+      ['batch', SCRIPT_DLO_CONFIG, undefined],
+      ['streaming', SCRIPT_STREAMING_CONFIG, ['StreamingTransform']],
+    ] as const) {
+      it(`gets usages, then PATCHes a ${label} script with displayFileName and only the given fields`, async () => {
+        const { connection, requests } = fakeConnection((req) => {
+          if (req.url.endsWith('/feature-usages')) return { featureUsages: [] };
+          if (req.method === 'PATCH') return { fileUploadUrl: 'https://upload.example/put', version: '2' };
+          return { deploymentStatus: 'Deployed' };
+        });
+
+        await withPackage({ packageType: 'script', config }, (packageDir) =>
+          NativeDeployer.update(
+            { name: 'my_script', description: 'new', packageDir, connection, confirmUpdate: async () => true },
+            noUpload
+          )
+        );
+
+        expect(requests.map((r) => `${r.method} ${r.url}`)).to.deep.equal([
+          'GET /services/data/v68.0/ssot/data-custom-code/my_script/feature-usages',
+          'PATCH /services/data/v68.0/ssot/data-custom-code/my_script',
+          'GET /services/data/v63.0/ssot/data-custom-code/my_script',
+        ]);
+        expect(requests[1].body).to.deep.equal({
+          description: 'new',
+          ...(expectedInvokeOptions ? { invokeOptions: expectedInvokeOptions } : {}),
+          displayFileName: 'deployment.zip',
+          forceConfirmApply: true,
+        });
+      });
+    }
+
+    it('treats a usages response without featureUsages as unused', async () => {
+      const { connection } = fakeConnection((req) => {
+        if (req.url.endsWith('/feature-usages')) return {};
+        if (req.method === 'PATCH') return { fileUploadUrl: 'https://upload.example/put', version: '2' };
+        return { deploymentStatus: 'Deployed' };
+      });
+      const result = await withPackage(scriptPackage, (packageDir) =>
+        NativeDeployer.update({ name: 'my_script', packageDir, connection, confirmUpdate: async () => false }, noUpload)
+      );
+      expect(result.impactedDeployments).to.deep.equal([]);
+    });
+
+    it('maps a 404 to a friendly "not found" error that points at deploy', async () => {
+      const { connection, requests } = fakeConnection(() => {
+        throw Object.assign(new Error('not found'), { statusCode: 404 });
+      });
+      const err = await withPackage(scriptPackage, (packageDir) =>
+        expectReject(
+          NativeDeployer.update({ name: 'missing', packageDir, connection, confirmUpdate: async () => true }, noUpload)
+        )
+      );
+      expect(err.name).to.equal('CodeExtensionNotFound');
+      expect(err.message).to.include("'missing'");
+      expect(err.actions?.join('\n')).to.include('deploy');
+      expect(requests).to.have.length(1);
+    });
+
+    it('rejects a PATCH response with no upload URL', async () => {
+      const { connection } = fakeConnection((req) => {
+        if (req.url.endsWith('/feature-usages')) return { featureUsages: [] };
+        return {};
+      });
+      const err = await withPackage(scriptPackage, (packageDir) =>
+        expectReject(
+          NativeDeployer.update(
+            { name: 'my_script', packageDir, connection, confirmUpdate: async () => true },
+            noUpload
+          )
+        )
+      );
+      expect(err.name).to.equal('EmptyResponse');
+    });
   });
 });
