@@ -73,11 +73,13 @@ sf plugins
 - [`sf data-code-extension function init`](#sf-data-code-extension-function-init)
 - [`sf data-code-extension function run`](#sf-data-code-extension-function-run)
 - [`sf data-code-extension function scan`](#sf-data-code-extension-function-scan)
+- [`sf data-code-extension function update`](#sf-data-code-extension-function-update)
 - [`sf data-code-extension function zip`](#sf-data-code-extension-function-zip)
 - [`sf data-code-extension script deploy`](#sf-data-code-extension-script-deploy)
 - [`sf data-code-extension script init`](#sf-data-code-extension-script-init)
 - [`sf data-code-extension script run`](#sf-data-code-extension-script-run)
 - [`sf data-code-extension script scan`](#sf-data-code-extension-script-scan)
+- [`sf data-code-extension script update`](#sf-data-code-extension-script-update)
 - [`sf data-code-extension script zip`](#sf-data-code-extension-script-zip)
 
 ## `sf data-code-extension function deploy`
@@ -86,7 +88,7 @@ Deploy a Data Code Extension function package to a Salesforce org.
 
 ```
 USAGE
-  $ sf data-code-extension function deploy -n <value> --package-version <value> -d <value> -p <value> -o <value> [--flags-dir <value>]
+  $ sf data-code-extension function deploy -n <value> -d <value> -p <value> -o <value> [--flags-dir <value>] [--package-version <value>]
     [--network <value>] [--cpu-size Standard_L|Standard_XL|Standard_2XL|Standard_4XL]
 
 FLAGS
@@ -97,7 +99,7 @@ FLAGS
       --cpu-size=<option>        [default: Standard_2XL] Compute size for the deployment.
                                  <options: Standard_L|Standard_XL|Standard_2XL|Standard_4XL>
       --network=<value>          Network configuration for Jupyter notebooks.
-      --package-version=<value>  (required) Version of the package to deploy.
+      --package-version=<value>  Version of the package to deploy.
 
 GLOBAL FLAGS
   --flags-dir=<value>  Import flag values from a directory.
@@ -112,13 +114,13 @@ DESCRIPTION
 EXAMPLES
   Deploy a function package to the org with alias "myorg":
 
-    $ sf data-code-extension function deploy --name my-package --package-version 1.0.0 --description "My package" \
-      --package-dir ./payload --target-org myorg
+    $ sf data-code-extension function deploy --name my-package --description "My package" --package-dir ./payload \
+      --target-org myorg
 
   Deploy with a specific compute size:
 
-    $ sf data-code-extension function deploy --name my-package --package-version 1.0.0 --description "My package" \
-      --package-dir ./payload --target-org myorg --cpu-size Standard_4XL
+    $ sf data-code-extension function deploy --name my-package --description "My package" --package-dir ./payload \
+      --target-org myorg --cpu-size Standard_4XL
 
 FLAG DESCRIPTIONS
   -d, --description=<value>  Description of the package.
@@ -154,10 +156,11 @@ FLAG DESCRIPTIONS
 
   --package-version=<value>  Version of the package to deploy.
 
-    Reserved for future use.
+    Deprecated (required in older releases). Data Cloud assigns a version to each deployment, and the command reports it
+    when the deployment finishes.
 ```
 
-_See code: [src/commands/data-code-extension/function/deploy.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.0.0/src/commands/data-code-extension/function/deploy.ts)_
+_See code: [src/commands/data-code-extension/function/deploy.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.1.0/src/commands/data-code-extension/function/deploy.ts)_
 
 ## `sf data-code-extension function init`
 
@@ -202,7 +205,7 @@ FLAG DESCRIPTIONS
     AgentforceScorer requires a salesforce-data-customcode version that ships the agentforce_scorer template.
 ```
 
-_See code: [src/commands/data-code-extension/function/init.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.0.0/src/commands/data-code-extension/function/init.ts)_
+_See code: [src/commands/data-code-extension/function/init.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.1.0/src/commands/data-code-extension/function/init.ts)_
 
 ## `sf data-code-extension function run`
 
@@ -271,7 +274,7 @@ FLAG DESCRIPTIONS
     The org must have Data Cloud enabled and appropriate permissions.
 ```
 
-_See code: [src/commands/data-code-extension/function/run.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.0.0/src/commands/data-code-extension/function/run.ts)_
+_See code: [src/commands/data-code-extension/function/run.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.1.0/src/commands/data-code-extension/function/run.ts)_
 
 ## `sf data-code-extension function scan`
 
@@ -337,7 +340,93 @@ FLAG DESCRIPTIONS
     Useful for testing different configurations without modifying the package's primary config.json.
 ```
 
-_See code: [src/commands/data-code-extension/function/scan.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.0.0/src/commands/data-code-extension/function/scan.ts)_
+_See code: [src/commands/data-code-extension/function/scan.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.1.0/src/commands/data-code-extension/function/scan.ts)_
+
+## `sf data-code-extension function update`
+
+Upload a new version of a deployed Data Code Extension function package.
+
+```
+USAGE
+  $ sf data-code-extension function update -n <value> -p <value> -o <value> [--flags-dir <value>] [--package-version <value>] [-d
+    <value>] [--network <value>] [--cpu-size Standard_L|Standard_XL|Standard_2XL|Standard_4XL] [--no-prompt]
+
+FLAGS
+  -d, --description=<value>      New description of the code extension.
+  -n, --name=<value>             (required) Name of the deployed code extension to update.
+  -o, --target-org=<value>       (required) Target Salesforce org of the code extension.
+  -p, --package-dir=<value>      (required) Directory containing the packaged code.
+      --cpu-size=<option>        New compute size for the code extension.
+                                 <options: Standard_L|Standard_XL|Standard_2XL|Standard_4XL>
+      --network=<value>          Network configuration for Jupyter notebooks.
+      --no-prompt                Update without confirming the impacted deployments.
+      --package-version=<value>  Version of the package to upload.
+
+GLOBAL FLAGS
+  --flags-dir=<value>  Import flag values from a directory.
+
+DESCRIPTION
+  Upload a new version of a deployed Data Code Extension function package.
+
+  Uploads a new version of a code extension that's already deployed to a Salesforce org. The package is validated,
+  zipped, and uploaded the same way as deploy. Data Cloud assigns the new version, and the command reports it when the
+  deployment finishes. Flags other than --name, --package-dir, and --target-org are optional. When you leave one out,
+  that setting keeps its current value.
+
+  Before anything changes, the command lists the deployments that use the code extension, such as data transforms, and
+  asks you to confirm, because they pick up the new version. Code extensions used by a Search Index can't be updated.
+
+EXAMPLES
+  Upload a new version of the function code extension "my-package" to the org with alias "myorg":
+
+    $ sf data-code-extension function update --name my-package --package-dir ./payload --target-org myorg
+
+  Upload a new version and change its compute size, without prompting:
+
+    $ sf data-code-extension function update --name my-package --package-dir ./payload --target-org myorg --cpu-size \
+      Standard_4XL --no-prompt
+
+FLAG DESCRIPTIONS
+  -d, --description=<value>  New description of the code extension.
+
+    Optional. When you leave it out, the code extension keeps its current description.
+
+  -n, --name=<value>  Name of the deployed code extension to update.
+
+    The name the code extension was deployed with. The name is sanitized the same way as on deploy.
+
+  -o, --target-org=<value>  Target Salesforce org of the code extension.
+
+    The alias or username of the Salesforce org the code extension is deployed to. The org must have Data Cloud enabled
+    and appropriate permissions.
+
+  -p, --package-dir=<value>  Directory containing the packaged code.
+
+    The path to the directory containing your initialized and zipped Data Cloud custom code package. This directory
+    contains the package files created by the 'zip' command.
+
+  --cpu-size=Standard_L|Standard_XL|Standard_2XL|Standard_4XL  New compute size for the code extension.
+
+    Optional. When you leave it out, the code extension keeps its current compute size. Options are: Standard_L (large),
+    Standard_XL (extra large), Standard_2XL (2X large), Standard_4XL (4X large, maximum).
+
+  --network=<value>  Network configuration for Jupyter notebooks.
+
+    Optional network configuration setting for packages that include Jupyter notebooks. Common values include 'host' for
+    host network mode. Typically applies to packages with Jupyter notebook support.
+
+  --no-prompt  Update without confirming the impacted deployments.
+
+    Skips the confirmation the command asks for when other deployments, such as data transforms, use the code extension.
+    Required to update such a code extension when running non-interactively.
+
+  --package-version=<value>  Version of the package to upload.
+
+    Deprecated (required in older releases). Data Cloud assigns a version to each deployment, and the command reports it
+    when the deployment finishes.
+```
+
+_See code: [src/commands/data-code-extension/function/update.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.1.0/src/commands/data-code-extension/function/update.ts)_
 
 ## `sf data-code-extension function zip`
 
@@ -377,7 +466,7 @@ FLAG DESCRIPTIONS
     contain a valid package structure with config.json.
 ```
 
-_See code: [src/commands/data-code-extension/function/zip.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.0.0/src/commands/data-code-extension/function/zip.ts)_
+_See code: [src/commands/data-code-extension/function/zip.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.1.0/src/commands/data-code-extension/function/zip.ts)_
 
 ## `sf data-code-extension script deploy`
 
@@ -385,7 +474,7 @@ Deploy a Data Code Extension script package to a Salesforce org.
 
 ```
 USAGE
-  $ sf data-code-extension script deploy -n <value> --package-version <value> -d <value> -p <value> -o <value> [--flags-dir <value>]
+  $ sf data-code-extension script deploy -n <value> -d <value> -p <value> -o <value> [--flags-dir <value>] [--package-version <value>]
     [--network <value>] [--cpu-size Standard_L|Standard_XL|Standard_2XL|Standard_4XL]
 
 FLAGS
@@ -396,7 +485,7 @@ FLAGS
       --cpu-size=<option>        [default: Standard_2XL] Compute size for the deployment.
                                  <options: Standard_L|Standard_XL|Standard_2XL|Standard_4XL>
       --network=<value>          Network configuration for Jupyter notebooks.
-      --package-version=<value>  (required) Version of the package to deploy.
+      --package-version=<value>  Version of the package to deploy.
 
 GLOBAL FLAGS
   --flags-dir=<value>  Import flag values from a directory.
@@ -411,13 +500,13 @@ DESCRIPTION
 EXAMPLES
   Deploy a script package to the org with alias "myorg":
 
-    $ sf data-code-extension script deploy --name my-package --package-version 1.0.0 --description "My package" \
-      --package-dir ./payload --target-org myorg
+    $ sf data-code-extension script deploy --name my-package --description "My package" --package-dir ./payload \
+      --target-org myorg
 
   Deploy with a specific compute size:
 
-    $ sf data-code-extension script deploy --name my-package --package-version 1.0.0 --description "My package" \
-      --package-dir ./payload --target-org myorg --cpu-size Standard_4XL
+    $ sf data-code-extension script deploy --name my-package --description "My package" --package-dir ./payload \
+      --target-org myorg --cpu-size Standard_4XL
 
 FLAG DESCRIPTIONS
   -d, --description=<value>  Description of the package.
@@ -453,10 +542,11 @@ FLAG DESCRIPTIONS
 
   --package-version=<value>  Version of the package to deploy.
 
-    Reserved for future use.
+    Deprecated (required in older releases). Data Cloud assigns a version to each deployment, and the command reports it
+    when the deployment finishes.
 ```
 
-_See code: [src/commands/data-code-extension/script/deploy.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.0.0/src/commands/data-code-extension/script/deploy.ts)_
+_See code: [src/commands/data-code-extension/script/deploy.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.1.0/src/commands/data-code-extension/script/deploy.ts)_
 
 ## `sf data-code-extension script init`
 
@@ -499,7 +589,7 @@ FLAG DESCRIPTIONS
     salesforce-data-customcode 7.0.0 or later.
 ```
 
-_See code: [src/commands/data-code-extension/script/init.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.0.0/src/commands/data-code-extension/script/init.ts)_
+_See code: [src/commands/data-code-extension/script/init.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.1.0/src/commands/data-code-extension/script/init.ts)_
 
 ## `sf data-code-extension script run`
 
@@ -557,7 +647,7 @@ FLAG DESCRIPTIONS
     the active Python environment.
 ```
 
-_See code: [src/commands/data-code-extension/script/run.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.0.0/src/commands/data-code-extension/script/run.ts)_
+_See code: [src/commands/data-code-extension/script/run.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.1.0/src/commands/data-code-extension/script/run.ts)_
 
 ## `sf data-code-extension script scan`
 
@@ -622,7 +712,93 @@ FLAG DESCRIPTIONS
     Useful for testing different configurations without modifying the package's primary config.json.
 ```
 
-_See code: [src/commands/data-code-extension/script/scan.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.0.0/src/commands/data-code-extension/script/scan.ts)_
+_See code: [src/commands/data-code-extension/script/scan.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.1.0/src/commands/data-code-extension/script/scan.ts)_
+
+## `sf data-code-extension script update`
+
+Upload a new version of a deployed Data Code Extension script package.
+
+```
+USAGE
+  $ sf data-code-extension script update -n <value> -p <value> -o <value> [--flags-dir <value>] [--package-version <value>] [-d
+    <value>] [--network <value>] [--cpu-size Standard_L|Standard_XL|Standard_2XL|Standard_4XL] [--no-prompt]
+
+FLAGS
+  -d, --description=<value>      New description of the code extension.
+  -n, --name=<value>             (required) Name of the deployed code extension to update.
+  -o, --target-org=<value>       (required) Target Salesforce org of the code extension.
+  -p, --package-dir=<value>      (required) Directory containing the packaged code.
+      --cpu-size=<option>        New compute size for the code extension.
+                                 <options: Standard_L|Standard_XL|Standard_2XL|Standard_4XL>
+      --network=<value>          Network configuration for Jupyter notebooks.
+      --no-prompt                Update without confirming the impacted deployments.
+      --package-version=<value>  Version of the package to upload.
+
+GLOBAL FLAGS
+  --flags-dir=<value>  Import flag values from a directory.
+
+DESCRIPTION
+  Upload a new version of a deployed Data Code Extension script package.
+
+  Uploads a new version of a code extension that's already deployed to a Salesforce org. The package is validated,
+  zipped, and uploaded the same way as deploy. Data Cloud assigns the new version, and the command reports it when the
+  deployment finishes. Flags other than --name, --package-dir, and --target-org are optional. When you leave one out,
+  that setting keeps its current value.
+
+  Before anything changes, the command lists the deployments that use the code extension, such as data transforms, and
+  asks you to confirm, because they pick up the new version. Code extensions used by a Search Index can't be updated.
+
+EXAMPLES
+  Upload a new version of the script code extension "my-package" to the org with alias "myorg":
+
+    $ sf data-code-extension script update --name my-package --package-dir ./payload --target-org myorg
+
+  Upload a new version and change its compute size, without prompting:
+
+    $ sf data-code-extension script update --name my-package --package-dir ./payload --target-org myorg --cpu-size \
+      Standard_4XL --no-prompt
+
+FLAG DESCRIPTIONS
+  -d, --description=<value>  New description of the code extension.
+
+    Optional. When you leave it out, the code extension keeps its current description.
+
+  -n, --name=<value>  Name of the deployed code extension to update.
+
+    The name the code extension was deployed with. The name is sanitized the same way as on deploy.
+
+  -o, --target-org=<value>  Target Salesforce org of the code extension.
+
+    The alias or username of the Salesforce org the code extension is deployed to. The org must have Data Cloud enabled
+    and appropriate permissions.
+
+  -p, --package-dir=<value>  Directory containing the packaged code.
+
+    The path to the directory containing your initialized and zipped Data Cloud custom code package. This directory
+    contains the package files created by the 'zip' command.
+
+  --cpu-size=Standard_L|Standard_XL|Standard_2XL|Standard_4XL  New compute size for the code extension.
+
+    Optional. When you leave it out, the code extension keeps its current compute size. Options are: Standard_L (large),
+    Standard_XL (extra large), Standard_2XL (2X large), Standard_4XL (4X large, maximum).
+
+  --network=<value>  Network configuration for Jupyter notebooks.
+
+    Optional network configuration setting for packages that include Jupyter notebooks. Common values include 'host' for
+    host network mode. Typically applies to packages with Jupyter notebook support.
+
+  --no-prompt  Update without confirming the impacted deployments.
+
+    Skips the confirmation the command asks for when other deployments, such as data transforms, use the code extension.
+    Required to update such a code extension when running non-interactively.
+
+  --package-version=<value>  Version of the package to upload.
+
+    Deprecated (required in older releases). Data Cloud assigns a version to each deployment, and the command reports it
+    when the deployment finishes.
+```
+
+_See code: [src/commands/data-code-extension/script/update.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.1.0/src/commands/data-code-extension/script/update.ts)_
 
 ## `sf data-code-extension script zip`
 
@@ -662,6 +838,6 @@ FLAG DESCRIPTIONS
     contain a valid package structure with config.json.
 ```
 
-_See code: [src/commands/data-code-extension/script/zip.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.0.0/src/commands/data-code-extension/script/zip.ts)_
+_See code: [src/commands/data-code-extension/script/zip.ts](https://github.com/salesforcecli/plugin-data-code-extension/blob/2.1.0/src/commands/data-code-extension/script/zip.ts)_
 
 <!-- commandsstop -->
